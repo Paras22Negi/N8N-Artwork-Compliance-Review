@@ -1,0 +1,81 @@
+name: Build Catalyst extractor image
+
+on:
+  push:
+    branches: [catalyst]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: YOUR_DOCKERHUB_USER/artwork-extractor
+    steps:
+      - name: Check out the catalyst branch
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image (linux/amd64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.catalyst
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+
+      - name: Smoke test (startup time, OCR languages, API key)
+        run: |
+          docker run -d --name ex -p 9000:9000 -e HOME=/catalyst -e EXTRACTOR_API_KEY=ci-test-key "$IMAGE:${{ github.sha }}"
+          start=$(date +%s)
+          for i in $(seq 1 30); do
+            if curl -fs http://localhost:9000/health > health.json; then break; fi
+            sleep 1
+          done
+          echo "Ready after $(( $(date +%s) - start )) s (Catalyst requires < 10 s)"
+          cat health.json; echo
+          grep -q '"status":"healthy"' health.json
+          grep -q '"ocr_available":true' health.json
+          grep -q 'spa' health.json
+          grep -q '"resolved_by_name":true' health.json
+          code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:9000/extract)
+          echo "POST /extract without key -> $code (expect 401)"
+          test "$code" = "401"
+          # HTML -> PDF: Chromium launches on the first call (cold), page size from CSS, complete file.
+          printf '%s' '{"html":"<html><head><style>@page p0{size:450mm 297mm;margin:0}.p0{page:p0;font-family:Calibri}</style></head><body><section class=\"p0\">Calibri test</section></body></html>","prefer_css_page_size":true,"filename":"t.pdf"}' > body.json
+          code=$(curl -s -D h.txt -o t.pdf -w '%{http_code}' -X POST -H 'x-api-key: ci-test-key' -H 'Content-Type: application/json' -d @body.json http://localhost:9000/html-to-pdf)
+          echo "POST /html-to-pdf -> $code ($(wc -c < t.pdf) bytes)"
+          test "$code" = "200"
+          head -c 4 t.pdf | grep -q '%PDF'
+          tail -c 64 t.pdf | grep -q '%%EOF'
+          # fonts must be real TrueType (CID), never Type 3: CorelDRAW cannot map Type 3 text
+          if grep -aq '/Subtype /Type3' t.pdf; then echo 'FAIL: PDF contains Type 3 fonts'; exit 1; fi
+          grep -aq 'CIDFontType2' t.pdf
+          # the service inspects its own output (PyMuPDF) and says so: X-Font-Check must be ok (no Type 3, every font embedded),
+          # and the font list must be the licensed Calibri / Arial only (a build that silently fell back to another font fails here)
+          grep -i '^x-font' h.txt
+          grep -iq '^x-font-check: ok' h.txt
+          fonts=$(grep -i '^x-fonts:' h.txt | cut -d: -f2- | tr -d ' \r')
+          echo "fonts reported: $fonts"
+          echo "$fonts" | tr ',' '\n' | grep -vE '^(Calibri|Calibri-Bold|Calibri-Italic|Calibri-BoldItalic|ArialMT|Arial-BoldMT|Arial-ItalicMT|Arial-BoldItalicMT)$' && { echo 'FAIL: font outside the allowed list'; exit 1; } || true
+          docker exec ex fc-match Calibri
+          docker exec ex fc-match Arial
+          docker logs ex | tail -20
+          docker rm -f ex
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push image
+        run: |
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+          echo "Pushed $IMAGE:latest and $IMAGE:${{ github.sha }}"

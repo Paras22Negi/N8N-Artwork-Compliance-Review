@@ -1,0 +1,42 @@
+# Artwork Compliance Extractor -- image for Zoho Catalyst AppSail (custom runtime)
+# Built by .github/workflows/catalyst-image.yml for linux/amd64 (the only platform Catalyst accepts).
+# Serves /extract AND /html-to-pdf. Chromium is installed but launched lazily (first /html-to-pdf call), so /health stays fast.
+FROM python:3.11-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TMPDIR=/tmp \
+    EXTRACT_CONCURRENCY=4 \
+    CHROMIUM_EXECUTABLE=/usr/bin/chromium
+
+# Tesseract OCR with English + Spanish packs (needed to confirm ligature repairs).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng tesseract-ocr-spa \
+    libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
+    libxrandr2 libgbm1 libpango-1.0-0 libcairo2 libasound2t64 libxshmfence1 libxfixes3 \
+    fonts-liberation fonts-crosextra-carlito fonts-unifont chromium \
+ && rm -rf /var/lib/apt/lists/*
+
+# Licensed Calibri / Arial (private repo): the PDF then embeds Calibri, Calibri-Bold, Arial.
+COPY fonts/ /usr/local/share/fonts/custom/
+RUN fc-cache -f
+
+WORKDIR /app
+
+# Same pinned versions as the repo's own requirements.txt.
+# (The playwright package is still installed because main.py imports it at module level.)
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# PDF engine for /html-to-pdf: the Debian "chromium" package installed above, selected by CHROMIUM_EXECUTABLE (main.py).
+# Not Playwright's bundled browser: its Chromium 136 writes every font as Type 3 on Linux, which CorelDRAW cannot map
+# (Missing Font dialog); chromium 156 embeds Calibri / Arial as CID TrueType (tested on the real artwork).
+# It also lives in /usr/bin, so the Catalyst HOME (/catalyst) does not matter.
+RUN test -x /usr/bin/chromium
+
+COPY main.py textrepair.py ./
+
+EXPOSE 9000
+# One worker: main.py's concurrency and memory guards are per-process.
+# Listens on Catalyst's port variable if injected, otherwise 9000.
+CMD ["sh", "-c", "exec uvicorn main:app --host 0.0.0.0 --port ${X_ZOHO_CATALYST_LISTEN_PORT:-9000} --workers 1"]

@@ -1,0 +1,53 @@
+{
+  "_comment": "SYNTHETIC example of the webhook body (shape only). Field names are real; every value is invented. Query texts are [[PLACEHOLDER]] examples, not the company's rules.",
+  "record_id": "RECORD_ID",
+  "file_id": "WORKDRIVE_ID",
+  "ac_reference": "AC0000",
+  "version": "1",
+  "product_name": "EXAMPLEMYCIN 500 mg Tablets",
+  "spanish": "EXAMPLEMICINA ExamplePharma 500 mg Tabletas",
+  "generic_name": "Examplemycin",
+  "product_code": "P-0000",
+  "dosage_form": "Oral-Tablet",
+  "pack_type": "Blister",
+  "packing": "10 x 10",
+  "stacking": "",
+  "composition": "Each film-coated tablet contains: Examplemycin 500 mg",
+  "shelf_life_months": 36,
+  "art_pdf_download_url": "https://YOUR-ZOHO-DOWNLOAD/artwork_es.pdf",
+  "pil_data_available": true,
+  "pil_download_url": "https://YOUR-ZOHO-DOWNLOAD/pil_en.docx",
+  "pil_spanish_data_available": true,
+  "pil_spanish_download_url": "https://YOUR-ZOHO-DOWNLOAD/pil_es.docx",
+  "additional_data": {
+    "qqf_spanish_data_available": true,
+    "qqf_spanish_download_url": "https://YOUR-ZOHO-DOWNLOAD/qqf_es.docx",
+    "hospital_use": false
+  },
+  "art_queries": [
+    {
+      "s_no": 1,
+      "aq_reference": "1-13",
+      "component": "Outer Carton",
+      "dosage_form": "",
+      "query_type": "Header",
+      "Query": "[[PLACEHOLDER: e.g. The header table must measure N x M mm with a border of X pt ...]]"
+    },
+    {
+      "s_no": 2,
+      "aq_reference": "1-18",
+      "component": "Outer Carton",
+      "dosage_form": "",
+      "query_type": "Content",
+      "Query": "[[PLACEHOLDER: e.g. Only Spanish words may appear in the body text ...]]"
+    },
+    {
+      "s_no": 3,
+      "aq_reference": "1-50",
+      "component": "Insert Page1",
+      "dosage_form": "",
+      "query_type": "Content",
+      "Query": "[[PLACEHOLDER: compare the Insert text with the PIL received in the webhook ...]]"
+    }
+  ]
+}
