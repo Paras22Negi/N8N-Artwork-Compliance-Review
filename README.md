@@ -15,6 +15,10 @@ Zoho WorkDrive and the error count back to the Zoho Creator record.
 | [`config/sample-webhook.json`](config/sample-webhook.json) | Synthetic example of the input, including rule queries |
 | [`docs/`](docs/) | [Architecture](docs/ARCHITECTURE.md) · [How it evolved: from RAG to pinpointed queries](docs/EVOLUTION.md) |
 
+## Demo video
+
+Illustrated walkthrough plus redacted footage of a real production run (2:39).
+
 https://github.com/user-attachments/assets/2fcc79ce-7303-4f56-9fb8-1e69f975066c
 
 ## How it works
